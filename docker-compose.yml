@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: schedule
+      POSTGRES_HOST_AUTH_METHOD: trust # throwaway local database, no password
+    healthcheck:
+      # Check over TCP: the server Postgres runs during first-time init only
+      # listens on a socket, so this passes once the real server is up.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "schedule"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  test:
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres@db:5432/schedule
+    # Mounted so edits to the code are picked up without rebuilding the image.
+    volumes:
+      - ./src:/app/src:ro
+      - ./test:/app/test:ro
+      - ./migrations:/app/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
